@@ -38,6 +38,15 @@ Phase a vacant site from pop-up to permanent build and see cash flow, peak fundi
 | **Tools** | Next.js 15 (App Router), React 19, Server Actions, Route Handlers, Neon Postgres (pg), shared @pillar/core package (sign-in, database, SVG charts), Vercel, cash flow model, settlement engine, locker pickup codes, SVG charts |
 | **Architecture** | Browser → Next.js 15 App Router on Vercel (React Server Components and Server Actions) → phased cash flow model, vendor settlements and locker hub logic → shared core: cookie sessions with scrypt-hashed passwords → Neon Postgres (own table prefix) |
 
+## Accessibility and quality
+
+- Every field has a name a screen reader reads out, including the fields inside tables.
+- A "Skip to content" link, a clear keyboard focus ring, and dialogs that keep focus inside until you close them.
+- Text colours meet contrast guidelines, and buttons are at least 40 px tall on phones.
+- Loading, error and "page not found" screens, so nothing ever shows a blank page.
+- A share image and preview text for links posted in chats and social apps.
+- Security headers (HSTS, no-sniff, frame and referrer rules) on every response.
+
 ## Outcome
 
 Capital-light activation plans with the cash flow, settlements and plan-vs-actual numbers to back them. Concept app: every company, person and figure in the demo is fictional.
