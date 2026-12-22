@@ -63,7 +63,7 @@ export default function Lockers({ hubs: initialHubs, sites, initialHub }) {
   const toggle = async (l) => { setErr(''); try { await api(`/api/lockers/${l.id}`, { method: 'PATCH', body: { status: l.status === 'ok' ? 'out' : 'ok' } }); load(); } catch (x) { setErr(x.message); } };
 
   return (<>
-    <PageHead title="Locker hubs" sub={`${hub.location}${(sites.find((s) => s.id === hub.site_id) || {}).name ? ` · part of ${sites.find((s) => s.id === hub.site_id).name}` : ''}`}>
+    <PageHead title="Locker hubs" sub={(() => { const sn = (sites.find((s) => s.id === hub.site_id) || {}).name; return [hub.location, sn && sn !== hub.location ? `part of ${sn}` : ''].filter(Boolean).join(' · ') || 'Smart parcel lockers'; })()}>
       <select value={hid} onChange={(e) => setHid(+e.target.value)} style={{ width: 'auto' }} aria-label="Hub">{hubs.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select>
       <button className="btn ghost" onClick={() => setModal('edit')}>Settings</button>
       <button className="btn p" onClick={() => setModal('new')}>New hub</button>

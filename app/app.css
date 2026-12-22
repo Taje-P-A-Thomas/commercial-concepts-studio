@@ -4,7 +4,7 @@
 .nowrap{white-space:nowrap}
 tr.tot td{font-weight:700;border-top:2px solid var(--line)}
 td.pick{font-weight:700}
-.w60{width:64px}.w110{width:118px}.w-name{min-width:170px}
+.w60{width:64px}.w110{width:118px}.w-name{min-width:170px;width:auto}table.phases select{min-width:128px}
 table.phases input,table.phases select{padding:5px 6px}
 .gantt{margin-bottom:14px}
 .g-row{display:flex;align-items:center;gap:10px;margin:4px 0}
