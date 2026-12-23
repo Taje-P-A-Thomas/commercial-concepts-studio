@@ -1,8 +1,8 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { PageHead, Card, Kpi, Chart, Modal, Empty, Tabs } from '@pillar/core/ui';
+import { PageHead, Card, Kpi, Chart, Modal, Empty, Tabs, useAutosave, SaveState } from '@pillar/core/ui';
 import { api, toCSV, download } from '@pillar/core/fmt';
 import { planSite, KINDS, HORIZON } from '@/lib/plan';
 import { jmd, jk, n0, pct, monthName, ymNow } from './util';
@@ -36,8 +36,7 @@ function SiteForm({ site, onDone, onClose }) {
   </form>);
 }
 
-function PhaseRow({ p, saved, onChange, onSave, onDelete }) {
-  const dirty = PF.some((k) => p[k] !== saved?.[k]);
+function PhaseRow({ p, onChange, onDelete }) {
   const set = (k, n) => (e) => onChange({ ...p, [k]: n ? (e.target.value === '' ? 0 : +e.target.value) : e.target.value });
   return (<tr>
     <td><span className="dot" style={{ background: KIND_COLOR[p.kind] }} /> <input value={p.name} onChange={set('name')} maxLength={80} className="w-name" aria-label="Phase name" /></td>
@@ -49,7 +48,7 @@ function PhaseRow({ p, saved, onChange, onSave, onDelete }) {
     <td><input type="number" min={0} step={10000} value={p.opex_monthly} onChange={set('opex_monthly', 1)} className="w110" aria-label="Running cost per month" /></td>
     <td><input type="number" min={1} max={36} value={p.ramp_months} onChange={set('ramp_months', 1)} className="w60" aria-label="Ramp months" /></td>
     <td><input type="number" min={0} max={60} value={p.end_month} onChange={set('end_month', 1)} className="w60" aria-label="Ends after month (0 = runs on)" /></td>
-    <td className="btns nowrap">{dirty && <button type="button" className="btn sm p" onClick={onSave}>Save</button>}<button type="button" className="btn sm ghost" onClick={onDelete} aria-label="Delete phase">✕</button></td>
+    <td className="btns nowrap"><button type="button" className="btn sm ghost" onClick={onDelete} aria-label="Delete phase">✕</button></td>
   </tr>);
 }
 
@@ -62,18 +61,35 @@ export default function Sites({ initial, initialSite }) {
   const [modal, setModal] = useState(null); const [err, setErr] = useState(''); const [view, setView] = useState('cash');
   const phases = draft[sid] || [];
   const plan = useMemo(() => (site ? planSite(site, phases) : null), [site, phases]);
-  const reload = async (newest) => { const r = await api('/api/sites'); setSites(r.sites); if (newest) setSid(Math.max(...r.sites.map((x) => x.id))); setDraft(Object.fromEntries(r.sites.map((s) => [s.id, s.phases]))); router.refresh(); };
+  const sitesRef = useRef(sites); sitesRef.current = sites;
+  const changed = (a, b) => !b || PF.some((k) => a[k] !== b[k]);
+  // Phase edits save on their own a moment after you stop typing (and at once if you leave the page).
+  // Only rows that differ from what the server last returned are sent.
+  const phaseSave = useAutosave(phases, async (rows) => {
+    const saved = sitesRef.current.find((s) => s.id === rows[0]?.site_id)?.phases || [];
+    for (const p of rows.filter((x) => changed(x, saved.find((y) => y.id === x.id)))) {
+      let r;
+      try { r = await api(`/api/phases/${p.id}`, { method: 'PATCH', body: p }); setErr(''); } catch (x) { setErr(`${p.name || 'Phase'}: ${x.message}`); throw x; }
+      setSites((ss) => ss.map((x) => (x.id === p.site_id ? { ...x, phases: x.phases.map((y) => (y.id === p.id ? r.phase : y)) } : x)));
+      // Take the server's cleaned-up numbers unless the row was edited again meanwhile (names stay as typed).
+      setDraft((d) => ({ ...d, [p.site_id]: (d[p.site_id] || []).map((x) => (x.id === p.id && !changed(x, p) ? { ...r.phase, name: x.name } : x)) }));
+    }
+  }, [sid]);
+  // Reloading keeps any row whose edit is still waiting to save.
+  const reload = async (newest) => {
+    const r = await api('/api/sites');
+    setDraft((prev) => Object.fromEntries(r.sites.map((s) => [s.id, s.phases.map((p) => { const d = prev[s.id]?.find((x) => x.id === p.id); const old = sitesRef.current.find((x) => x.id === s.id)?.phases.find((x) => x.id === p.id); return d && old && changed(d, old) ? d : p; })])));
+    setSites(r.sites); if (newest) setSid(Math.max(...r.sites.map((x) => x.id))); router.refresh();
+  };
 
   if (!site) return (<><PageHead title="Site plans"><button className="btn p" onClick={() => setModal('new')}>New site</button></PageHead>
     <Empty title="No sites yet">Add a site to plan its phases.</Empty>
     <Modal open={modal === 'new'} onClose={() => setModal(null)} title="New site"><SiteForm onDone={() => { setModal(null); reload(true); }} onClose={() => setModal(null)} /></Modal></>);
 
-  const setPhase = (np) => setDraft({ ...draft, [sid]: phases.map((x) => (x.id === np.id ? np : x)) });
-  const savePhase = async (p) => { setErr(''); try { const r = await api(`/api/phases/${p.id}`, { method: 'PATCH', body: p }); const s = sites.map((x) => (x.id === sid ? { ...x, phases: x.phases.map((y) => (y.id === p.id ? r.phase : y)) } : x)); setSites(s); setPhase(r.phase); } catch (x) { setErr(x.message); } };
+  const setPhase = (np) => setDraft((d) => ({ ...d, [sid]: (d[sid] || []).map((x) => (x.id === np.id ? np : x)) }));
   const delPhase = async (p) => { if (!confirm(`Delete the phase "${p.name}"?`)) return; setErr(''); try { await api(`/api/phases/${p.id}`, { method: 'DELETE' }); reload(); } catch (x) { setErr(x.message); } };
   const addPhase = async () => { setErr(''); try { await api(`/api/sites/${sid}/phases`, { body: {} }); reload(); } catch (x) { setErr(x.message); } };
   const delSite = async () => { if (!confirm(`Delete ${site.name} and its phases? Linked parks and hubs stay, unlinked.`)) return; try { await api(`/api/sites/${sid}`, { method: 'DELETE' }); const rest = sites.filter((s) => s.id !== sid); setSid(rest[0]?.id); reload(); } catch (x) { setErr(x.message); } };
-  const dirtyCount = phases.filter((p) => PF.some((k) => p[k] !== site.phases.find((s) => s.id === p.id)?.[k])).length;
 
   const labels = plan.months.map((x) => monthName(site.launch_date, x.m));
   const elapsed = monthsSince(site.launch_date);
@@ -92,13 +108,12 @@ export default function Sites({ initial, initialSite }) {
   const csv = () => { const rows = [['month', 'label', 'capex', 'revenue', 'running_costs', 'net', 'cumulative']]; plan.months.forEach((x) => rows.push([x.m + 1, labels[x.m], x.capex.toFixed(0), x.revenue.toFixed(0), x.opex.toFixed(0), x.net.toFixed(0), x.cum.toFixed(0)])); download(`${site.name.replace(/\W+/g, '-').toLowerCase()}-plan.csv`, toCSV(rows), 'text/csv'); };
 
   return (<>
-    <PageHead title="Site plans" sub="Phase a site from first activation to permanent build. Changes preview instantly; save each phase to keep it.">
+    <PageHead title="Site plans" sub={<>Phase a site from first activation to permanent build. Changes preview instantly and save automatically. <SaveState state={phaseSave} /></>}>
       <select value={sid} onChange={(e) => setSid(+e.target.value)} style={{ width: 'auto' }} aria-label="Site">{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
       <button className="btn ghost" onClick={() => setModal('edit')}>Edit site</button>
       <button className="btn p" onClick={() => setModal('new')}>New site</button>
     </PageHead>
     {site.notes && <p className="note" style={{ marginTop: -6 }}>{site.location ? `${site.location} · ` : ''}{n0(site.area_sqft)} sq ft · {site.notes}</p>}
-    {dirtyCount > 0 && <div className="callout warn" style={{ marginBottom: 12 }}>Previewing {dirtyCount} unsaved phase change{dirtyCount > 1 ? 's' : ''}. Save each row to keep it.</div>}
     <div className="grid g4" style={{ marginBottom: 16 }}>
       <Kpi label="Total build cost" value={jk(plan.capex)} note={`${phases.length} phase${phases.length === 1 ? '' : 's'}`} />
       <Kpi label="Peak funding needed" value={jk(plan.peakFunding)} note="Lowest point of cumulative cash" tone={plan.peakFunding > plan.capex * 0.8 ? 'warn' : ''} />
@@ -123,7 +138,7 @@ export default function Sites({ initial, initialSite }) {
         <p className="note">Hatched: building. Solid: open. The line marks this month.</p>
       </div>
       <div className="tbl-wrap"><table className="phases"><thead><tr><th>Phase</th><th>Kind</th><th>Starts (month)</th><th>Build (months)</th><th>Build cost J$</th><th>Revenue J$/mo</th><th>Running J$/mo</th><th>Ramp (months)</th><th>Ends after</th><th /></tr></thead>
-        <tbody>{phases.map((p) => <PhaseRow key={p.id} p={p} saved={site.phases.find((x) => x.id === p.id)} onChange={setPhase} onSave={() => savePhase(p)} onDelete={() => delPhase(p)} />)}</tbody></table></div>
+        <tbody>{phases.map((p) => <PhaseRow key={p.id} p={p} onChange={setPhase} onDelete={() => delPhase(p)} />)}</tbody></table></div>
       {err && <div className="err" style={{ marginTop: 8 }}>{err}</div>}
     </Card>
     {pa && <Card title="Plan vs actual: park and lockers" sub="Actual is what this app has recorded for the vendor parks and locker hubs linked to this site: the park's take and service charges, plus locker fees." style={{ marginTop: 16 }}

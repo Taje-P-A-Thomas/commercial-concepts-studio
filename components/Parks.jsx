@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PageHead, Card, Kpi, Chart, Modal, Empty } from '@pillar/core/ui';
-import { api } from '@pillar/core/fmt';
+import { api, signed } from '@pillar/core/fmt';
 import { settle } from '@/lib/plan';
 import { jmd, jk, n0, pct, todayJm, ymNow, ymAdd, ymLabel } from './util';
 
@@ -74,7 +74,13 @@ export default function Parks({ initial, sites, initialPark }) {
   const [from, to] = range(ym); const today = todayJm(); const toEff = ym === today.slice(0, 7) ? today : to;
   const st = useMemo(() => (park ? (closed ? null : settle(park, park.stalls, sales, from, toEff)) : null), [park, sales, closed, from, toEff]);
   const view = closed ? closed.data : st && { ...st, rows: st.rows.map((r) => ({ ...r, stall_id: r.stall.id, code: r.stall.code, vendor: r.stall.vendor_name, deal: r.stall.deal, rent_monthly: r.stall.rent_monthly, share_pct: r.stall.share_pct })) };
-  const prevSt = useMemo(() => { if (!park) return null; const [a, b] = range(ymAdd(ym, -1)); const c = park.settlements.find((s) => s.period === ymAdd(ym, -1)); return c ? c.data : settle(park, park.stalls, prev, a, b); }, [park, prev, ym]);
+  // Month to date is compared with the same days of last month; a full month with all of last month.
+  const isMtd = ym === today.slice(0, 7); const prevYm = ymAdd(ym, -1);
+  const prevSt = useMemo(() => {
+    if (!park) return null; const [a, b] = range(prevYm);
+    if (isMtd) { const cut = `${prevYm}-${today.slice(8)}` < b ? `${prevYm}-${today.slice(8)}` : b; return settle(park, park.stalls, prev.filter((s) => s.day <= cut), a, cut); }
+    const c = park.settlements.find((s) => s.period === prevYm); return c ? c.data : settle(park, park.stalls, prev, a, b);
+  }, [park, prev, prevYm, isMtd, today]);
   const daily = useMemo(() => { const m = {}; for (const s of sales) m[s.day] = (m[s.day] || 0) + s.gross; const days = Object.keys(m).sort(); return { labels: days.map((d) => d.slice(8)), values: days.map((d) => m[d]) }; }, [sales]);
 
   if (!park) return (<><PageHead title="Vendor parks"><button className="btn p" onClick={() => setModal({ park: true })}>New park</button></PageHead><Empty title="No parks yet">Create a park and set its stalls and deals.</Empty>
@@ -104,7 +110,7 @@ export default function Parks({ initial, sites, initialPark }) {
     </div>
     <div className="grid g4" style={{ margin: '12px 0 16px' }}>
       <Kpi label="Vendor sales" value={jk(view.gross)} note={`${occupied.length} of ${park.stalls.length} stalls let`} />
-      <Kpi label="Due to the park" value={jk(view.due)} note={change != null ? `${change >= 0 ? '+' : ''}${pct(change)} vs ${ymLabel(ymAdd(ym, -1))}` : 'Deals plus service charges'} tone={change != null && change < 0 ? 'warn' : ''} />
+      <Kpi label="Due to the park" value={jk(view.due)} note={change != null ? `${signed(change * 100, 0)}% vs ${isMtd ? `${ymLabel(prevYm)}, days 1–${+today.slice(8)}` : ymLabel(prevYm)}` : 'Deals plus service charges'} tone={change != null && change < 0 ? 'warn' : ''} />
       <Kpi label="Park's share of sales" value={view.gross ? pct(view.due / view.gross, 1) : '—'} note="All-in effective rate" />
       <Kpi label="Vendors keep" value={jk(view.vendorNet)} note={view.gross ? `${pct(view.vendorNet / view.gross)} of their sales` : ''} />
     </div>
