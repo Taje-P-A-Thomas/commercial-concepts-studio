@@ -117,7 +117,7 @@ export default function Sites({ initial, initialSite }) {
     <div className="grid g4" style={{ marginBottom: 16 }}>
       <Kpi label="Total build cost" value={jk(plan.capex)} note={`${phases.length} phase${phases.length === 1 ? '' : 's'}`} />
       <Kpi label="Peak funding needed" value={jk(plan.peakFunding)} note="Lowest point of cumulative cash" tone={plan.peakFunding > plan.capex * 0.8 ? 'warn' : ''} />
-      <Kpi label="Pays back" value={plan.payback != null ? `Month ${plan.payback + 1}` : 'Not within 5 years'} note={plan.payback != null ? labels[plan.payback] : ''} tone={plan.payback == null ? 'bad' : plan.payback < 36 ? 'ok' : ''} />
+      <Kpi label="Pays back" value={plan.neverNegative ? 'From the start' : plan.payback != null ? `Month ${plan.payback + 1}` : 'Not within 5 years'} note={plan.payback != null ? (plan.firstEven != null ? `${labels[plan.payback]}. First broke even ${labels[plan.firstEven]}; a later build dipped cash below zero again.` : `${labels[plan.payback]}; cash stays positive after`) : plan.firstEven != null ? `Broke even in ${labels[plan.firstEven]}, but a later phase pulls cash below zero again` : ''} tone={plan.neverNegative ? 'ok' : plan.payback == null ? 'bad' : plan.payback < 36 ? 'ok' : ''} />
       <Kpi label="Cash after 5 years" value={jk(plan.endCash)} note={plan.roi != null ? `${pct(plan.roi)} of build cost` : ''} tone={plan.endCash < 0 ? 'bad' : 'ok'} />
     </div>
     <Card title="Five-year cash flow" right={<div className="btns"><Tabs tabs={[['cash', 'Cumulative'], ['monthly', 'Monthly'], ['years', 'By year']]} value={view} onChange={setView} /><button className="btn sm ghost" onClick={csv}>CSV</button></div>}>
