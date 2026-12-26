@@ -1,5 +1,7 @@
 # Commercial Concepts Studio
 
+![CI](https://github.com/Taje-P-A-Thomas/commercial-concepts-studio/actions/workflows/ci.yml/badge.svg)
+
 Plan a site in phases, run a vendor food park and operate smart locker hubs from one place.
 
 **Live demo:** https://taje-commercial-concepts.vercel.app  
@@ -50,6 +52,12 @@ Phase a vacant site from pop-up to permanent build and see cash flow, peak fundi
 ## Outcome
 
 Capital-light activation plans with the cash flow, settlements and plan-vs-actual numbers to back them. Concept app: every company, person and figure in the demo is fictional.
+
+## Checks
+
+`npm run lint`, `npm run format:check` and `npm test` (unit tests of the calculations) run anywhere.
+`npm run build && npm run test:smoke` starts the app against a Postgres `DATABASE_URL` and opens every page.
+GitHub Actions runs all of these on every push.
 
 ## Run it on your own computer
 
