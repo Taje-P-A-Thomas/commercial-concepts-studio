@@ -29,7 +29,7 @@ export const monthName = (launch, m) => {
   );
 };
 export const ago = (d) => {
-  const h = (Date.now() - new Date(d)) / 36e5;
+  const h = (Date.now() - new Date(d).getTime()) / 36e5;
   return h < 1
     ? `${Math.max(1, Math.round(h * 60))} min`
     : h < 48

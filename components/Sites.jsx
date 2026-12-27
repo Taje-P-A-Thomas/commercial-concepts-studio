@@ -1,6 +1,5 @@
 'use client';
 import { useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   PageHead,
@@ -14,8 +13,10 @@ import {
   SaveState,
 } from '@pillar/core/ui';
 import { api, toCSV, download } from '@pillar/core/fmt';
-import { planSite, KINDS, HORIZON } from '@/lib/plan';
-import { jmd, jk, n0, pct, monthName, ymNow } from './util';
+import { planSite, HORIZON } from '@/lib/plan';
+import { jk, n0, pct, monthName, ymNow } from './util';
+import { KIND_COLOR, SiteForm, PhaseRow } from './SiteForms';
+import { YearsTable, PlanVsActual } from './SiteTables';
 
 const PF = [
   'name',
@@ -28,197 +29,12 @@ const PF = [
   'ramp_months',
   'end_month',
 ];
-const KIND_COLOR = {
-  popup: '#f59e0b',
-  park: '#0f766e',
-  lockers: '#7c3aed',
-  build: '#2563eb',
-  other: '#64748b',
-};
+
 const monthsSince = (launch) => {
   const [y, m] = launch.split('-').map(Number);
   const [Y, M] = ymNow().split('-').map(Number);
   return (Y - y) * 12 + (M - m);
 };
-
-function SiteForm({ site, onDone, onClose }) {
-  const router = useRouter();
-  const [f, setF] = useState(
-    site || {
-      name: '',
-      location: '',
-      area_sqft: 10000,
-      growth_pct: 5,
-      launch_date: new Date().toISOString().slice(0, 10),
-      notes: '',
-      color: '#0f766e',
-    },
-  );
-  const [err, setErr] = useState('');
-  const set = (k, n) => (e) => setF({ ...f, [k]: n ? +e.target.value : e.target.value });
-  const save = async (e) => {
-    e.preventDefault();
-    setErr('');
-    try {
-      if (site) await api(`/api/sites/${site.id}`, { method: 'PATCH', body: f });
-      else {
-        const r = await api('/api/sites', { body: f });
-        router.replace(`/?site=${r.id}`);
-      }
-      onDone();
-    } catch (x) {
-      setErr(x.message);
-    }
-  };
-  return (
-    <form className="stack" onSubmit={save}>
-      <label className="f">Name</label>
-      <input value={f.name} onChange={set('name')} required maxLength={100} />
-      <div className="grid g2">
-        <div className="stack">
-          <label className="f">Location</label>
-          <input value={f.location} onChange={set('location')} maxLength={120} />
-        </div>
-        <div className="stack">
-          <label className="f">Area (sq ft)</label>
-          <input type="number" min={0} value={f.area_sqft} onChange={set('area_sqft', 1)} />
-        </div>
-        <div className="stack">
-          <label className="f">Month 1 starts</label>
-          <input type="date" value={f.launch_date} onChange={set('launch_date')} />
-        </div>
-        <div className="stack">
-          <label className="f">Yearly growth once open (%)</label>
-          <input type="number" step={0.5} value={f.growth_pct} onChange={set('growth_pct', 1)} />
-        </div>
-      </div>
-      <label className="f">Notes</label>
-      <textarea rows={3} value={f.notes} onChange={set('notes')} maxLength={2000} />
-      <div className="row">
-        <label className="f">Colour</label>
-        <input type="color" value={f.color} onChange={set('color')} style={{ width: 60 }} />
-      </div>
-      {err && <div className="err">{err}</div>}
-      <div className="row">
-        <span className="sp" />
-        <button type="button" className="btn ghost" onClick={onClose}>
-          Cancel
-        </button>
-        <button className="btn p">{site ? 'Save' : 'Create site'}</button>
-      </div>
-    </form>
-  );
-}
-
-function PhaseRow({ p, onChange, onDelete }) {
-  const set = (k, n) => (e) =>
-    onChange({ ...p, [k]: n ? (e.target.value === '' ? 0 : +e.target.value) : e.target.value });
-  return (
-    <tr>
-      <td>
-        <span className="dot" style={{ background: KIND_COLOR[p.kind] }} />{' '}
-        <input
-          value={p.name}
-          onChange={set('name')}
-          maxLength={80}
-          className="w-name"
-          aria-label="Phase name"
-        />
-      </td>
-      <td>
-        <select value={p.kind} onChange={set('kind')} aria-label="Kind">
-          {Object.entries(KINDS).map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-        </select>
-      </td>
-      <td>
-        <input
-          type="number"
-          min={0}
-          max={59}
-          value={p.start_month + 1}
-          onChange={(e) => onChange({ ...p, start_month: Math.max(0, +e.target.value - 1) })}
-          className="w60"
-          aria-label="Starts in month"
-        />
-      </td>
-      <td>
-        <input
-          type="number"
-          min={0}
-          max={36}
-          value={p.build_months}
-          onChange={set('build_months', 1)}
-          className="w60"
-          aria-label="Build months"
-        />
-      </td>
-      <td>
-        <input
-          type="number"
-          min={0}
-          step={100000}
-          value={p.capex}
-          onChange={set('capex', 1)}
-          className="w110"
-          aria-label="Capex"
-        />
-      </td>
-      <td>
-        <input
-          type="number"
-          min={0}
-          step={10000}
-          value={p.revenue_monthly}
-          onChange={set('revenue_monthly', 1)}
-          className="w110"
-          aria-label="Revenue per month"
-        />
-      </td>
-      <td>
-        <input
-          type="number"
-          min={0}
-          step={10000}
-          value={p.opex_monthly}
-          onChange={set('opex_monthly', 1)}
-          className="w110"
-          aria-label="Running cost per month"
-        />
-      </td>
-      <td>
-        <input
-          type="number"
-          min={1}
-          max={36}
-          value={p.ramp_months}
-          onChange={set('ramp_months', 1)}
-          className="w60"
-          aria-label="Ramp months"
-        />
-      </td>
-      <td>
-        <input
-          type="number"
-          min={0}
-          max={60}
-          value={p.end_month}
-          onChange={set('end_month', 1)}
-          className="w60"
-          aria-label="Ends after month (0 = runs on)"
-        />
-      </td>
-      <td className="btns nowrap">
-        <button type="button" className="btn sm ghost" onClick={onDelete} aria-label="Delete phase">
-          ✕
-        </button>
-      </td>
-    </tr>
-  );
-}
 
 export default function Sites({ initial, initialSite }) {
   const router = useRouter();
@@ -384,6 +200,7 @@ export default function Sites({ initial, initialSite }) {
   })();
 
   const csv = () => {
+    /** @type {Array<Array<string | number>>} */
     const rows = [['month', 'label', 'capex', 'revenue', 'running_costs', 'net', 'cumulative']];
     plan.months.forEach((x) =>
       rows.push([
@@ -527,32 +344,7 @@ export default function Sites({ initial, initialSite }) {
             yFmt={(v) => jk(v)}
           />
         )}
-        {view === 'years' && (
-          <div className="tbl-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th />
-                  <th>Revenue</th>
-                  <th>Running costs</th>
-                  <th>Build spend</th>
-                  <th>Net</th>
-                </tr>
-              </thead>
-              <tbody>
-                {plan.years.map((y, i) => (
-                  <tr key={i}>
-                    <td>Year {i + 1}</td>
-                    <td>{jmd(y.revenue)}</td>
-                    <td>{jmd(y.opex)}</td>
-                    <td>{jmd(y.capex)}</td>
-                    <td className={y.net < 0 ? 'neg' : ''}>{jmd(y.net)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {view === 'years' && <YearsTable years={plan.years} />}
       </Card>
       <Card
         title="Phases"
@@ -642,45 +434,7 @@ export default function Sites({ initial, initialSite }) {
           </div>
         )}
       </Card>
-      {pa && (
-        <Card
-          title="Plan vs actual: park and lockers"
-          sub="Actual is what this app has recorded for the vendor parks and locker hubs linked to this site: the park's take and service charges, plus locker fees."
-          style={{ marginTop: 16 }}
-          right={
-            <div className="btns">
-              <Link className="btn sm ghost" href="/parks">
-                Parks
-              </Link>
-              <Link className="btn sm ghost" href="/lockers">
-                Lockers
-              </Link>
-            </div>
-          }
-        >
-          {pa.act.some((v) => v > 0) ? (
-            <Chart
-              kind="line"
-              labels={pa.labels}
-              series={[
-                { name: 'Planned revenue', color: '#94a3b8', data: pa.planRev, dash: true },
-                { name: 'Actual income', color: site.color, data: pa.act },
-              ]}
-              yFmt={(v) => jk(v)}
-            />
-          ) : (
-            <p className="note">
-              No park sales or locker fees are linked to this site yet. Link a park or hub to this
-              site from its settings.
-            </p>
-          )}
-          {pa.act.length > 1 && (
-            <p className="note">
-              The current month is still in progress, so its actual is partial.
-            </p>
-          )}
-        </Card>
-      )}
+      {pa && <PlanVsActual pa={pa} color={site.color} />}
       <div className="row" style={{ marginTop: 16 }}>
         <span className="sp" />
         <button className="btn sm danger" onClick={delSite}>

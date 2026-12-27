@@ -17,7 +17,8 @@ export const POST = handler(db, async ({ user, body }) => {
       )
     ).rows[0];
     await c.query(
-      "INSERT INTO cc_phases (user_id, site_id, name, kind, start_month, build_months, capex, opex_monthly, revenue_monthly, ramp_months) VALUES ($1,$2,'Pop-up launch','popup',0,1,1500000,250000,600000,3)",
+      'INSERT INTO cc_phases (user_id, site_id, name, kind, start_month, build_months, ' +
+        "capex, opex_monthly, revenue_monthly, ramp_months) VALUES ($1,$2,'Pop-up launch','popup',0,1,1500000,250000,600000,3)",
       [user.id, s.id],
     );
     return { id: s.id };
