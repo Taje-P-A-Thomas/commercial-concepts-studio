@@ -4,6 +4,7 @@ import { Card, Chart } from '@pillar/core/ui';
 import { jmd, jk } from './util';
 
 /** Revenue, running costs, build spend and net for each year of the plan. */
+/** @param {{ years: import('@/lib/plan').PlanYear[] }} props */
 export function YearsTable({ years }) {
   return (
     <div className="tbl-wrap">
@@ -34,6 +35,10 @@ export function YearsTable({ years }) {
 }
 
 /** Planned revenue against what the linked parks and locker hubs actually brought in. */
+/**
+ * @param {{ pa: { labels: string[], planRev: number[], act: number[] }, color: string }} props
+ *   month labels, planned revenue and actual income for each month so far
+ */
 export function PlanVsActual({ pa, color }) {
   return (
     <Card

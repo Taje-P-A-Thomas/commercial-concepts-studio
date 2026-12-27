@@ -3,6 +3,11 @@ import { lockerFees } from '@/lib/plan';
 import { jmd, ago, when } from './util';
 
 /** Parcels still in a locker, oldest first, with the fee due now and the actions for each. */
+/**
+ * @param {{ hub: import('@/lib/types').Hub, lockers: import('@/lib/types').Locker[],
+ *   waiting: import('@/lib/types').WaitingParcel[],
+ *   onAct: (p: import('@/lib/types').WaitingParcel, what: 'reissue' | 'return') => void }} props
+ */
 export function WaitingTable({ hub, lockers, waiting, onAct }) {
   return (
     <div className="tbl-wrap scroll">
@@ -56,6 +61,7 @@ export function WaitingTable({ hub, lockers, waiting, onAct }) {
 }
 
 /** Parcels that left their locker lately, with the fees they paid. */
+/** @param {{ recent: import('@/lib/types').ClosedParcel[] }} props */
 export function RecentTable({ recent }) {
   return (
     <div className="tbl-wrap">

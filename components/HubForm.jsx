@@ -4,29 +4,41 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@pillar/core/fmt';
 
-/** @param {{ hub?: any, sites: any[], onDone: (deleted?: boolean) => void, onClose: () => void }} props */
+/** @typedef {import('@/lib/types').Hub} Hub */
+/** @typedef {import('react').ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>} FieldChange */
+/** A hub's fields while they are edited; site_id is '' when not linked, s/m/l are new lockers by size. */
+/** @typedef {Omit<Hub, 'id' | 'site_id'> & { id?: number, site_id: number | string, s?: number, m?: number, l?: number }} HubDraft */
+/**
+ * @param {{ hub?: Hub | null, sites: import('@/lib/types').SiteRef[], onDone: (deleted?: boolean) => void,
+ *   onClose: () => void }} props
+ */
 export function HubForm({ hub, sites, onDone, onClose }) {
   const router = useRouter();
   const [f, setF] = useState(
-    hub
-      ? { ...hub, site_id: hub.site_id || '' }
-      : {
-          name: '',
-          location: '',
-          site_id: '',
-          price_drop: 250,
-          price_hold_day: 150,
-          free_days: 3,
-          rent_monthly: 30000,
-          power_monthly: 9000,
-          color: '#0f766e',
-          s: 12,
-          m: 8,
-          l: 4,
-        },
+    /** @type {HubDraft} */ (
+      hub
+        ? { ...hub, site_id: hub.site_id || '' }
+        : {
+            name: '',
+            location: '',
+            site_id: '',
+            price_drop: 250,
+            price_hold_day: 150,
+            free_days: 3,
+            rent_monthly: 30000,
+            power_monthly: 9000,
+            color: '#0f766e',
+            s: 12,
+            m: 8,
+            l: 4,
+          }
+    ),
   );
   const [err, setErr] = useState('');
-  const set = (k, n) => (e) => setF({ ...f, [k]: n ? +e.target.value : e.target.value });
+  /** @param {keyof HubDraft} k @param {1} [n] read the field as a number */
+  const set = (k, n) => (/** @type {FieldChange} */ e) =>
+    setF({ ...f, [k]: n ? +e.target.value : e.target.value });
+  /** @param {import('react').FormEvent} e */
   const save = async (e) => {
     e.preventDefault();
     setErr('');
@@ -38,10 +50,11 @@ export function HubForm({ hub, sites, onDone, onClose }) {
       }
       onDone();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   const del = async () => {
+    if (!hub) return; // only an existing hub has a Delete button
     if (!confirm(`Delete ${hub.name} and its history?`)) return;
     setErr('');
     try {
@@ -49,7 +62,7 @@ export function HubForm({ hub, sites, onDone, onClose }) {
       router.replace('/lockers');
       onDone(true);
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   return (

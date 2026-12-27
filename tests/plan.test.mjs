@@ -55,6 +55,7 @@ test('planSite ramps revenue up and grows it each year', () => {
 });
 
 test('stallTake keeps the greater of rent and revenue share', () => {
+  /** @type {Pick<import('../lib/types.js').Stall, 'deal' | 'rent_monthly' | 'share_pct'>} */
   const stall = { deal: 'greater', rent_monthly: 30000, share_pct: 10 };
   const t = stallTake(stall, 400000);
   assert.equal(t.take, 40000);
@@ -65,6 +66,7 @@ test('stallTake keeps the greater of rent and revenue share', () => {
 });
 
 test('settle prorates rent and the service charge for part of a month', () => {
+  /** @type {Pick<import('../lib/types.js').Stall, 'id' | 'vendor_name' | 'deal' | 'rent_monthly' | 'share_pct'>[]} */
   const stalls = [
     { id: 1, vendor_name: 'Jerk Hut', deal: 'rent', rent_monthly: 30000, share_pct: 0 },
     { id: 2, vendor_name: '', deal: 'rent', rent_monthly: 30000, share_pct: 0 },

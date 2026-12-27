@@ -4,7 +4,11 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@pillar/core/fmt';
 import { KINDS } from '@/lib/plan';
+/** @typedef {import('@/lib/types').Site} Site */
+/** @typedef {import('@/lib/types').Phase} Phase */
+/** @typedef {import('react').ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>} FieldChange */
 
+/** @type {Record<import('@/lib/types').PhaseKind, string>} */
 export const KIND_COLOR = {
   popup: '#f59e0b',
   park: '#0f766e',
@@ -13,11 +17,11 @@ export const KIND_COLOR = {
   other: '#64748b',
 };
 
-/** @param {{ site?: any, onDone: () => void, onClose: () => void }} props */
+/** @param {{ site?: Site | null, onDone: () => void, onClose: () => void }} props */
 export function SiteForm({ site, onDone, onClose }) {
   const router = useRouter();
   const [f, setF] = useState(
-    site || {
+    /** @type {Omit<Site, 'id'>} */ (site) || {
       name: '',
       location: '',
       area_sqft: 10000,
@@ -28,7 +32,10 @@ export function SiteForm({ site, onDone, onClose }) {
     },
   );
   const [err, setErr] = useState('');
-  const set = (k, n) => (e) => setF({ ...f, [k]: n ? +e.target.value : e.target.value });
+  /** @param {keyof Site} k @param {1} [n] read the field as a number */
+  const set = (k, n) => (/** @type {FieldChange} */ e) =>
+    setF({ ...f, [k]: n ? +e.target.value : e.target.value });
+  /** @param {import('react').FormEvent} e */
   const save = async (e) => {
     e.preventDefault();
     setErr('');
@@ -40,7 +47,7 @@ export function SiteForm({ site, onDone, onClose }) {
       }
       onDone();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   return (
@@ -83,8 +90,10 @@ export function SiteForm({ site, onDone, onClose }) {
   );
 }
 
+/** @param {{ p: Phase, onChange: (p: Phase) => void, onDelete: () => void }} props */
 export function PhaseRow({ p, onChange, onDelete }) {
-  const set = (k, n) => (e) =>
+  /** @param {keyof Phase} k @param {1} [n] read the field as a number (blank is 0) */
+  const set = (k, n) => (/** @type {FieldChange} */ e) =>
     onChange({ ...p, [k]: n ? (e.target.value === '' ? 0 : +e.target.value) : e.target.value });
   return (
     <tr>

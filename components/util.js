@@ -1,15 +1,22 @@
 import { F, noSept, fix } from '@pillar/core/fmt';
+/** @param {number} v */
 export const jmd = (v) => (Number.isFinite(v) ? F.m(v, 'JMD', 0) : '—');
+/** @param {number} v */
 export const jk = (v) => (Number.isFinite(v) ? F.k(v, 'JMD') : '—');
+/** @param {number} v */
 export const n0 = (v) => (Number.isFinite(v) ? F.n(v) : '—');
-export const pct = (v, d = 0) => (Number.isFinite(v) ? `${fix(v * 100, d)}%` : '—');
+/** @param {number | null | undefined} v a fraction @param {number} [d] decimals */
+export const pct = (v, d = 0) =>
+  Number.isFinite(v) ? `${fix(/** @type {number} */ (v) * 100, d)}%` : '—';
 export const todayJm = () => new Date(Date.now() - 5 * 36e5).toISOString().slice(0, 10);
 export const ymNow = () => todayJm().slice(0, 7);
+/** @param {string} ym @param {number} k months to add */
 export const ymAdd = (ym, k) => {
   const [y, m] = ym.split('-').map(Number);
   const d = new Date(Date.UTC(y, m - 1 + k, 1));
   return d.toISOString().slice(0, 7);
 };
+/** @param {string} ym */
 export const ymLabel = (ym) =>
   noSept(
     new Date(ym + '-01T12:00:00Z').toLocaleDateString('en-JM', {
@@ -18,6 +25,7 @@ export const ymLabel = (ym) =>
       timeZone: 'UTC',
     }),
   );
+/** The name of month m of a plan that starts at launch. @param {string} launch @param {number} m */
 export const monthName = (launch, m) => {
   const [y, mm] = launch.split('-').map(Number);
   return noSept(
@@ -28,6 +36,7 @@ export const monthName = (launch, m) => {
     }),
   );
 };
+/** @param {string | number | Date} d */
 export const ago = (d) => {
   const h = (Date.now() - new Date(d).getTime()) / 36e5;
   return h < 1
@@ -36,6 +45,7 @@ export const ago = (d) => {
       ? `${Math.round(h)} h`
       : `${Math.round(h / 24)} days`;
 };
+/** @param {string | number | Date} d */
 export const when = (d) =>
   noSept(
     new Date(d).toLocaleString('en-JM', {

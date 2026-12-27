@@ -18,6 +18,10 @@ import { jk, n0, pct, monthName, ymNow } from './util';
 import { KIND_COLOR, SiteForm, PhaseRow } from './SiteForms';
 import { YearsTable, PlanVsActual } from './SiteTables';
 
+/** @typedef {import('@/lib/types').SiteRow} SiteRow */
+/** @typedef {import('@/lib/types').Phase} Phase */
+/** The phase fields an edit can change. */
+/** @type {(keyof Phase)[]} */
 const PF = [
   'name',
   'kind',
@@ -30,12 +34,14 @@ const PF = [
   'end_month',
 ];
 
+/** @param {string} launch */
 const monthsSince = (launch) => {
   const [y, m] = launch.split('-').map(Number);
   const [Y, M] = ymNow().split('-').map(Number);
   return (Y - y) * 12 + (M - m);
 };
 
+/** @param {{ initial: SiteRow[], initialSite: number | null }} props */
 export default function Sites({ initial, initialSite }) {
   const router = useRouter();
   const [sites, setSites] = useState(initial);
@@ -43,22 +49,25 @@ export default function Sites({ initial, initialSite }) {
     initial.some((s) => s.id === initialSite) ? initialSite : initial[0]?.id,
   );
   const site = sites.find((s) => s.id === sid);
-  const [draft, setDraft] = useState(() =>
-    Object.fromEntries(initial.map((s) => [s.id, s.phases])),
+  // The phases as edited, by site id; they save a moment after each edit.
+  const [draft, setDraft] = useState(
+    /** @returns {Record<number, Phase[]>} */ () =>
+      Object.fromEntries(initial.map((s) => [s.id, s.phases])),
   );
-  const [modal, setModal] = useState(null);
+  const [modal, setModal] = useState(/** @type {'new' | 'edit' | null} */ (null));
   const [err, setErr] = useState('');
   const [view, setView] = useState('cash');
-  const phases = draft[sid] || [];
+  const phases = (sid != null && draft[sid]) || [];
   const plan = useMemo(() => (site ? planSite(site, phases) : null), [site, phases]);
   const sitesRef = useRef(sites);
   sitesRef.current = sites;
+  /** @param {Phase} a @param {Phase | undefined} b */
   const changed = (a, b) => !b || PF.some((k) => a[k] !== b[k]);
   // Phase edits save on their own a moment after you stop typing (and at once if you leave the page).
   // Only rows that differ from what the server last returned are sent.
   const phaseSave = useAutosave(
     phases,
-    async (rows) => {
+    async (/** @type {Phase[]} */ rows) => {
       const saved = sitesRef.current.find((s) => s.id === rows[0]?.site_id)?.phases || [];
       for (const p of rows.filter((x) =>
         changed(
@@ -66,12 +75,13 @@ export default function Sites({ initial, initialSite }) {
           saved.find((y) => y.id === x.id),
         ),
       )) {
+        /** @type {{ phase: Phase }} */
         let r;
         try {
           r = await api(`/api/phases/${p.id}`, { method: 'PATCH', body: p });
           setErr('');
         } catch (x) {
-          setErr(`${p.name || 'Phase'}: ${x.message}`);
+          setErr(`${p.name || 'Phase'}: ${/** @type {Error} */ (x).message}`);
           throw x;
         }
         setSites((ss) =>
@@ -93,7 +103,9 @@ export default function Sites({ initial, initialSite }) {
     [sid],
   );
   // Reloading keeps any row whose edit is still waiting to save.
+  /** @param {boolean} [newest] pick the newest site afterwards */
   const reload = async (newest) => {
+    /** @type {{ sites: SiteRow[] }} */
     const r = await api('/api/sites');
     setDraft((prev) =>
       Object.fromEntries(
@@ -114,7 +126,8 @@ export default function Sites({ initial, initialSite }) {
     router.refresh();
   };
 
-  if (!site)
+  // plan is set whenever site is.
+  if (!site || !plan)
     return (
       <>
         <PageHead title="Site plans">
@@ -135,8 +148,11 @@ export default function Sites({ initial, initialSite }) {
       </>
     );
 
+  const id = site.id; // the same as sid once a site is shown
+  /** @param {Phase} np */
   const setPhase = (np) =>
-    setDraft((d) => ({ ...d, [sid]: (d[sid] || []).map((x) => (x.id === np.id ? np : x)) }));
+    setDraft((d) => ({ ...d, [id]: (d[id] || []).map((x) => (x.id === np.id ? np : x)) }));
+  /** @param {Phase} p */
   const delPhase = async (p) => {
     if (!confirm(`Delete the phase "${p.name}"?`)) return;
     setErr('');
@@ -144,7 +160,7 @@ export default function Sites({ initial, initialSite }) {
       await api(`/api/phases/${p.id}`, { method: 'DELETE' });
       reload();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   const addPhase = async () => {
@@ -153,7 +169,7 @@ export default function Sites({ initial, initialSite }) {
       await api(`/api/sites/${sid}/phases`, { body: {} });
       reload();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   const delSite = async () => {
@@ -165,7 +181,7 @@ export default function Sites({ initial, initialSite }) {
       setSid(rest[0]?.id);
       reload();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
 
@@ -228,7 +244,7 @@ export default function Sites({ initial, initialSite }) {
         }
       >
         <select
-          value={sid}
+          value={id}
           onChange={(e) => setSid(+e.target.value)}
           style={{ width: 'auto' }}
           aria-label="Site"

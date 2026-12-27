@@ -3,6 +3,7 @@ import { DEAL } from './ParkForms';
 import { jmd, ymLabel } from './util';
 
 /** One row per let stall, then the totals. `view` is a settlement from lib/plan's settle(). */
+/** @param {{ view: import('@/lib/types').SettlementData }} props */
 export function SettlementTable({ view }) {
   return (
     <div className="tbl-wrap">
@@ -65,6 +66,9 @@ export function SettlementTable({ view }) {
 }
 
 /** Months already closed, newest first, each with a button to open it. */
+/**
+ * @param {{ settlements: import('@/lib/types').Settlement[], onView: (period: string) => void }} props
+ */
 export function ClosedMonths({ settlements, onView }) {
   return (
     <div className="tbl-wrap">

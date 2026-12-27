@@ -2,6 +2,7 @@ import { handler, int, str, num, fail } from '@pillar/core/route';
 import { db, SITE_COLS } from '@/lib/db';
 import { siteFields } from '@/lib/fields';
 export const dynamic = 'force-dynamic';
+/** @param {number} uid @param {unknown} id */
 const own = async (uid, id) => {
   const s = await db.one(
     "SELECT *, to_char(launch_date, 'YYYY-MM-DD') AS launch_date FROM cc_sites WHERE id = $1 AND user_id = $2",

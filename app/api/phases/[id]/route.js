@@ -2,6 +2,7 @@ import { handler, int, str, num, fail } from '@pillar/core/route';
 import { db, PHASE_COLS } from '@/lib/db';
 import { phaseFields } from '@/lib/fields';
 export const dynamic = 'force-dynamic';
+/** @param {number} uid @param {unknown} id */
 const own = async (uid, id) => {
   const p = await db.one('SELECT * FROM cc_phases WHERE id = $1 AND user_id = $2', [int(id), uid]);
   if (!p) throw fail(404, 'Phase not found.');

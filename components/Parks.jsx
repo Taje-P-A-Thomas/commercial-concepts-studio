@@ -8,6 +8,13 @@ import { jk, pct, todayJm, ymNow, ymAdd, ymLabel } from './util';
 import { StallForm, ParkForm } from './ParkForms';
 import { SettlementTable, ClosedMonths } from './ParkTables';
 
+/** @typedef {import('@/lib/types').ParkRow} ParkRow */
+/** @typedef {import('@/lib/types').Stall} Stall */
+/** @typedef {import('@/lib/types').Sale} Sale */
+/** Which dialog is open: a park's settings (true for a new park) or a stall (true for a new stall). */
+/** @typedef {{ park?: ParkRow | true, stall?: Stall | true } | null} ParkModal */
+
+/** @param {Stall} s */
 const dealText = (s) =>
   s.deal === 'rent'
     ? `${jk(s.rent_monthly)}/mo`
@@ -15,35 +22,45 @@ const dealText = (s) =>
       ? `${s.share_pct}% of sales`
       : `${jk(s.rent_monthly)}/mo or ${s.share_pct}%`;
 
+/** @param {string} ym @returns {[string, string]} */
 const range = (ym) => {
   const [y, m] = ym.split('-').map(Number);
   return [`${ym}-01`, new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)];
 };
 
+/**
+ * @param {{ initial: ParkRow[], sites: import('@/lib/types').SiteRef[], initialPark: number | null }} props
+ */
 export default function Parks({ initial, sites, initialPark }) {
   const router = useRouter();
   const [parks, setParks] = useState(initial);
   const [pid, setPid] = useState(
-    initial.some((p) => p.id === initialPark) ? initialPark : initial[0]?.id,
+    /** @type {number | null | undefined} */ (
+      initial.some((p) => p.id === initialPark) ? initialPark : initial[0]?.id
+    ),
   );
   const park = parks.find((p) => p.id === pid);
   const [ym, setYm] = useState(ymNow());
-  const [sales, setSales] = useState([]);
-  const [prev, setPrev] = useState([]);
+  const [sales, setSales] = useState(/** @type {Sale[]} */ ([]));
+  const [prev, setPrev] = useState(/** @type {Sale[]} */ ([]));
   const [day, setDay] = useState(todayJm());
-  const [entry, setEntry] = useState({});
+  // The day's takings as typed, by stall id.
+  const [entry, setEntry] = useState(/** @type {Record<number, string>} */ ({}));
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-  const [modal, setModal] = useState(null);
+  const [modal, setModal] = useState(/** @type {ParkModal} */ (null));
   const [loading, setLoading] = useState(false);
+  /** @param {boolean} [newest] pick the newest park afterwards */
   const reloadParks = async (newest) => {
+    /** @type {{ parks: ParkRow[] }} */
     const r = await api('/api/parks');
     setParks(r.parks);
     if (newest || !r.parks.some((p) => p.id === pid))
       setPid(
         r.parks.reduce(
-          (a, p) => (newest ? Math.max(a, p.id) : (a ?? p.id)),
-          newest ? 0 : undefined,
+          // a starts at 0 when picking the newest
+          (a, p) => (newest ? Math.max(/** @type {number} */ (a), p.id) : (a ?? p.id)),
+          /** @type {number | undefined} */ (newest ? 0 : undefined),
         ),
       );
     router.refresh();
@@ -61,7 +78,7 @@ export default function Parks({ initial, sites, initialPark }) {
       setSales(x.sales);
       setPrev(y.sales);
     } catch (e) {
-      setErr(e.message);
+      setErr(/** @type {Error} */ (e).message);
     }
     setLoading(false);
   }, [park?.id, ym]); // eslint-disable-line
@@ -120,13 +137,15 @@ export default function Parks({ initial, sites, initialPark }) {
     return c ? c.data : settle(park, park.stalls, prev, a, b);
   }, [park, prev, prevYm, isMtd, today]);
   const daily = useMemo(() => {
+    /** @type {Record<string, number>} */
     const m = {};
     for (const s of sales) m[s.day] = (m[s.day] || 0) + s.gross;
     const days = Object.keys(m).sort();
     return { labels: days.map((d) => d.slice(8)), values: days.map((d) => m[d]) };
   }, [sales]);
 
-  if (!park)
+  // view is set whenever park is.
+  if (!park || !view)
     return (
       <>
         <PageHead title="Vendor parks">
@@ -151,6 +170,7 @@ export default function Parks({ initial, sites, initialPark }) {
     );
 
   const occupied = park.stalls.filter((s) => s.vendor_name);
+  /** @param {import('react').FormEvent} e */
   const saveDay = async (e) => {
     e.preventDefault();
     setErr('');
@@ -164,7 +184,7 @@ export default function Parks({ initial, sites, initialPark }) {
       if (day.slice(0, 7) !== ym) setYm(day.slice(0, 7));
       else loadSales();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   const close = async () => {
@@ -179,10 +199,11 @@ export default function Parks({ initial, sites, initialPark }) {
       await api(`/api/parks/${park.id}/settlements`, { body: { period: ym } });
       reloadParks();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   const reopen = async () => {
+    if (!closed) return; // Reopen shows only for a closed month
     if (
       !confirm(
         `Reopen ${ymLabel(ym)}? Its sales can be edited again and the statement will recalculate.`,
@@ -193,9 +214,10 @@ export default function Parks({ initial, sites, initialPark }) {
       await api(`/api/settlements/${closed.id}`, { method: 'DELETE' });
       reloadParks();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
+  /** @param {number} sid */
   const mtd = (sid) => sales.filter((s) => s.stall_id === sid).reduce((a, s) => a + s.gross, 0);
   const canClose = !closed && to < today;
   const change = prevSt?.due ? (view.due - prevSt.due) / prevSt.due : null;
@@ -207,7 +229,7 @@ export default function Parks({ initial, sites, initialPark }) {
         sub={park.site_name ? `Part of ${park.site_name}` : 'Not linked to a site plan'}
       >
         <select
-          value={pid}
+          value={park.id}
           onChange={(e) => setPid(+e.target.value)}
           style={{ width: 'auto' }}
           aria-label="Park"

@@ -3,16 +3,25 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@pillar/core/fmt';
+/** @typedef {import('@/lib/types').Stall} Stall */
+/** @typedef {import('@/lib/types').Deal} Deal */
+/** @typedef {import('react').ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>} FieldChange */
+/** A stall's fields while they are edited. */
+/** @typedef {Omit<Stall, 'id' | 'park_id'> & { id?: number }} StallDraft */
+/** A park's fields while they are edited; site_id is '' when not linked. */
+/** @typedef {{ name: string, site_id: number | string, service_charge_monthly: number, stalls?: number }} ParkDraft */
 
+/** @type {Record<Deal, string>} */
 export const DEAL = {
   rent: 'Fixed rent',
   share: 'Revenue share',
   greater: 'Greater of rent or share',
 };
 
+/** @param {{ stall?: Stall | null, parkId: number, onDone: () => void, onClose: () => void }} props */
 export function StallForm({ stall, parkId, onDone, onClose }) {
   const [f, setF] = useState(
-    stall || {
+    /** @type {StallDraft} */ (stall) || {
       code: '',
       size: 'Medium',
       vendor_name: '',
@@ -23,7 +32,10 @@ export function StallForm({ stall, parkId, onDone, onClose }) {
     },
   );
   const [err, setErr] = useState('');
-  const set = (k, n) => (e) => setF({ ...f, [k]: n ? +e.target.value : e.target.value });
+  /** @param {keyof StallDraft} k @param {1} [n] read the field as a number */
+  const set = (k, n) => (/** @type {FieldChange} */ e) =>
+    setF({ ...f, [k]: n ? +e.target.value : e.target.value });
+  /** @param {import('react').FormEvent} e */
   const save = async (e) => {
     e.preventDefault();
     setErr('');
@@ -32,17 +44,18 @@ export function StallForm({ stall, parkId, onDone, onClose }) {
       else await api(`/api/parks/${parkId}/stalls`, { body: f });
       onDone();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   const del = async () => {
+    if (!stall) return; // only an existing stall has a Remove button
     if (!confirm(`Remove stall ${stall.code}?`)) return;
     setErr('');
     try {
       await api(`/api/stalls/${stall.id}`, { method: 'DELETE' });
       onDone();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   return (
@@ -71,16 +84,18 @@ export function StallForm({ stall, parkId, onDone, onClose }) {
       </div>
       <label className="f">Deal</label>
       <div className="seg">
-        {Object.entries(DEAL).map(([k, l]) => (
-          <button
-            type="button"
-            key={k}
-            className={f.deal === k ? 'on' : ''}
-            onClick={() => setF({ ...f, deal: k })}
-          >
-            {l}
-          </button>
-        ))}
+        {
+          /** @type {[Deal, string][]} */ (Object.entries(DEAL)).map(([k, l]) => (
+            <button
+              type="button"
+              key={k}
+              className={f.deal === k ? 'on' : ''}
+              onClick={() => setF({ ...f, deal: k })}
+            >
+              {l}
+            </button>
+          ))
+        }
       </div>
       <div className="grid g2">
         {f.deal !== 'share' && (
@@ -135,19 +150,25 @@ export function StallForm({ stall, parkId, onDone, onClose }) {
   );
 }
 
-/** @param {{ park?: any, sites: any[], onDone: () => void, onClose: () => void }} props */
+/**
+ * @param {{ park?: import('@/lib/types').Park | null, sites: import('@/lib/types').SiteRef[],
+ *   onDone: () => void, onClose: () => void }} props
+ */
 export function ParkForm({ park, sites, onDone, onClose }) {
   const router = useRouter();
   const [f, setF] = useState(
-    park
-      ? {
-          name: park.name,
-          site_id: park.site_id || '',
-          service_charge_monthly: park.service_charge_monthly,
-        }
-      : { name: '', site_id: '', service_charge_monthly: 15000, stalls: 8 },
+    /** @type {ParkDraft} */ (
+      park
+        ? {
+            name: park.name,
+            site_id: park.site_id || '',
+            service_charge_monthly: park.service_charge_monthly,
+          }
+        : { name: '', site_id: '', service_charge_monthly: 15000, stalls: 8 }
+    ),
   );
   const [err, setErr] = useState('');
+  /** @param {import('react').FormEvent} e */
   const save = async (e) => {
     e.preventDefault();
     setErr('');
@@ -159,17 +180,18 @@ export function ParkForm({ park, sites, onDone, onClose }) {
       }
       onDone();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   const del = async () => {
+    if (!park) return; // only an existing park has a Delete button
     if (!confirm(`Delete ${park.name}, its stalls, sales and settlements?`)) return;
     try {
       await api(`/api/parks/${park.id}`, { method: 'DELETE' });
       router.replace('/parks');
       onDone();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
   return (

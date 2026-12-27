@@ -8,26 +8,44 @@ import { jmd, jk, n0, pct, ago, when } from './util';
 import { HubForm } from './HubForm';
 import { WaitingTable, RecentTable } from './LockerTables';
 
+/** @typedef {import('@/lib/types').HubRow} HubRow */
+/** @typedef {import('@/lib/types').WaitingParcel} WaitingParcel */
+/** A hub's screen, as GET /api/hubs/[id] sends it. */
+/** @typedef {import('@/lib/types').HubDetail & { hub: import('@/lib/types').Hub }} HubScreen */
+/**
+ * The code to show after a drop-off, or after a new code is issued for a waiting parcel.
+ * @typedef {{ reissued?: boolean, code: string, locker?: string, parcel: { recipient: string } }} DropResult
+ */
+/**
+ * What a pickup attempt returned.
+ * @typedef {{ ok: true, recipient: string, ref: string, heldDays: number, lateDays: number,
+ *   overdue: number } | { ok: false, message: string }} PickResult
+ */
+/**
+ * @param {{ hubs: HubRow[], sites: import('@/lib/types').SiteRef[], initialHub: number | null }} props
+ */
 export default function Lockers({ hubs: initialHubs, sites, initialHub }) {
   const router = useRouter();
   const [hubs, setHubs] = useState(initialHubs);
   const [hid, setHid] = useState(
-    initialHubs.some((h) => h.id === initialHub) ? initialHub : initialHubs[0]?.id,
+    /** @type {number | null | undefined} */ (
+      initialHubs.some((h) => h.id === initialHub) ? initialHub : initialHubs[0]?.id
+    ),
   );
-  const [d, setD] = useState(null);
+  const [d, setD] = useState(/** @type {HubScreen | null} */ (null));
   const [err, setErr] = useState('');
-  const [modal, setModal] = useState(null);
-  const [sel, setSel] = useState(null);
+  const [modal, setModal] = useState(/** @type {'new' | 'edit' | null} */ (null));
+  const [sel, setSel] = useState(/** @type {number | null} */ (null));
   const [drop, setDrop] = useState({ recipient: '', phone4: '', courier: '', size: 'S' });
-  const [dropRes, setDropRes] = useState(null);
+  const [dropRes, setDropRes] = useState(/** @type {DropResult | null} */ (null));
   const [pick, setPick] = useState({ locker: '', code: '' });
-  const [pickRes, setPickRes] = useState(null);
+  const [pickRes, setPickRes] = useState(/** @type {PickResult | null} */ (null));
   const load = useCallback(async () => {
     if (!hid) return;
     try {
       setD(await api(`/api/hubs/${hid}`));
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   }, [hid]);
   useEffect(() => {
@@ -37,7 +55,9 @@ export default function Lockers({ hubs: initialHubs, sites, initialHub }) {
     setPickRes(null);
     load();
   }, [load]);
+  /** @param {boolean} [pickNewest] */
   const reloadHubs = async (pickNewest) => {
+    /** @type {{ hubs: HubRow[] }} */
     const r = await api('/api/hubs');
     setHubs(r.hubs);
     if (pickNewest === true) setHid(Math.max(...r.hubs.map((h) => h.id)));
@@ -80,6 +100,7 @@ export default function Lockers({ hubs: initialHubs, sites, initialHub }) {
   const selL = sel && lockers.find((l) => l.id === sel);
   const selP = selL && byLocker[selL.id];
 
+  /** @param {import('react').FormEvent} e */
   const doDrop = async (e) => {
     e.preventDefault();
     setErr('');
@@ -90,14 +111,16 @@ export default function Lockers({ hubs: initialHubs, sites, initialHub }) {
       setDrop({ recipient: '', phone4: '', courier: drop.courier, size: 'S' });
       load();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
+  /** @param {import('react').FormEvent} e */
   const doPick = async (e) => {
     e.preventDefault();
     setErr('');
     setPickRes(null);
     try {
+      /** @type {PickResult} */
       const r = await api(`/api/hubs/${hub.id}/pickup`, { body: pick });
       setPickRes(r);
       if (r.ok) {
@@ -105,9 +128,10 @@ export default function Lockers({ hubs: initialHubs, sites, initialHub }) {
         load();
       }
     } catch (x) {
-      setPickRes({ ok: false, message: x.message });
+      setPickRes({ ok: false, message: /** @type {Error} */ (x).message });
     }
   };
+  /** @param {WaitingParcel} p @param {'reissue' | 'return'} action */
   const act = async (p, action) => {
     if (
       action === 'return' &&
@@ -126,9 +150,10 @@ export default function Lockers({ hubs: initialHubs, sites, initialHub }) {
         });
       load();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
+  /** @param {import('@/lib/types').Locker} l */
   const toggle = async (l) => {
     setErr('');
     try {
@@ -138,7 +163,7 @@ export default function Lockers({ hubs: initialHubs, sites, initialHub }) {
       });
       load();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   };
 
@@ -147,7 +172,7 @@ export default function Lockers({ hubs: initialHubs, sites, initialHub }) {
       <PageHead
         title="Locker hubs"
         sub={(() => {
-          const sn = (sites.find((s) => s.id === hub.site_id) || {}).name;
+          const sn = sites.find((s) => s.id === hub.site_id)?.name;
           return (
             [hub.location, sn && sn !== hub.location ? `part of ${sn}` : '']
               .filter(Boolean)
@@ -156,7 +181,7 @@ export default function Lockers({ hubs: initialHubs, sites, initialHub }) {
         })()}
       >
         <select
-          value={hid}
+          value={/** @type {number} a hub is loaded */ (hid)}
           onChange={(e) => setHid(+e.target.value)}
           style={{ width: 'auto' }}
           aria-label="Hub"

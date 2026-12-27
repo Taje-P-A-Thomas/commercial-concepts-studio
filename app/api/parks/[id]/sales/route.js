@@ -34,9 +34,9 @@ export const POST = handler(db, async ({ user, params, body }) => {
       const sid = int(r.stall_id);
       if (!ids.has(sid)) throw fail(400, 'One of those stalls is not in this park.');
       if (r.gross === '' || r.gross == null) {
-        cleared += (
-          await c.query('DELETE FROM cc_sales WHERE stall_id = $1 AND day = $2', [sid, d])
-        ).rowCount;
+        cleared +=
+          (await c.query('DELETE FROM cc_sales WHERE stall_id = $1 AND day = $2', [sid, d]))
+            .rowCount ?? 0;
         continue;
       }
       const g = Number(r.gross);

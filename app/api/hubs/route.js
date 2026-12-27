@@ -17,6 +17,7 @@ export const POST = handler(db, async ({ user, body }) => {
     ...body,
   });
   f.site_id = await ownSite(user.id, f.site_id);
+  /** @type {Record<string, number>} lockers of each size */
   const sizes = { S: body.s ?? 12, M: body.m ?? 8, L: body.l ?? 4 };
   let total = 0;
   for (const k in sizes) {

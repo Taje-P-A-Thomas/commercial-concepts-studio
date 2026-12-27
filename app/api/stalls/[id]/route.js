@@ -2,6 +2,7 @@ import { handler, int, str, num, fail } from '@pillar/core/route';
 import { db, numStall, STALL_COLS } from '@/lib/db';
 import { stallFields } from '@/lib/fields';
 export const dynamic = 'force-dynamic';
+/** @param {number} uid @param {unknown} id */
 const own = async (uid, id) => {
   const s = await db.one('SELECT * FROM cc_stalls WHERE id = $1 AND user_id = $2', [int(id), uid]);
   if (!s) throw fail(404, 'Stall not found.');
