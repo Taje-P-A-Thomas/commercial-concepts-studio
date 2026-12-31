@@ -8,7 +8,16 @@ Plan a site in phases, run a vendor food park and operate smart locker hubs from
 **Portfolio pillar:** Ventures & Strategy  
 **More of my work:** [all projects](https://github.com/Taje-P-A-Thomas?tab=repositories)
 
-![Screenshot](docs/screenshot.jpg)
+## Screenshots
+
+![Site plans: phased build cost, peak funding, payback and five-year cash flow](docs/screenshots/site-plans.jpg)
+_Site plans: phased build cost, peak funding, payback and five-year cash flow._
+
+![Locker hubs: live locker grid, courier drop-off and recipient pickup by code](docs/screenshots/locker-hubs.jpg)
+_Locker hubs: live locker grid, courier drop-off and recipient pickup by code._
+
+![Owner view (read-only in the demo): accounts, data health and records by table](docs/screenshots/owner-view.jpg)
+_Owner view (read-only in the demo): accounts, data health and records by table._
 
 ## The problem
 
